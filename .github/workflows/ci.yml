@@ -15,13 +15,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Same Node.js as publish.yml, so a pull request tests what a release runs.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
-      # No lockfile is committed yet (see the README); npm install resolves the exact pinned devDependencies.
-      # --legacy-peer-deps: without it npm's peer resolution dies with "Cannot read properties of null
-      # (reading 'edgesOut')" on this tree (runs 39771021337 and 39771121220).
-      - run: npm install --no-audit --no-fund --legacy-peer-deps
+          node-version: 24.24.0
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

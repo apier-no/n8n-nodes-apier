@@ -16,7 +16,7 @@ export class ApierTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Apier Trigger',
 		name: 'apierTrigger',
-		icon: 'file:apier.svg',
+		icon: { light: 'file:apier.svg', dark: 'file:apier.svg' },
 		group: ['trigger'],
 		version: 1,
 		description: 'Starts the workflow when Apier detects a change in a Norwegian register',
@@ -31,6 +31,7 @@ export class ApierTrigger implements INodeType {
 				displayName: 'Source',
 				name: 'source',
 				type: 'options',
+				required: true,
 				options: CHANGE_SOURCES.map((value) => ({ name: value, value })),
 				default: 'brreg',
 			},

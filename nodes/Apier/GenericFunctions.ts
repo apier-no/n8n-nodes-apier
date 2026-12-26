@@ -1,7 +1,6 @@
 import type {
 	IDataObject,
 	IExecuteFunctions,
-	IHttpRequestMethods,
 	IHttpRequestOptions,
 	ILoadOptionsFunctions,
 	IPollFunctions,
@@ -60,22 +59,18 @@ export function toRfc3339(value: string, timeZone: string): string {
 
 export async function apierApiRequest(
 	this: ApierContext,
-	method: IHttpRequestMethods,
 	path: string,
-	body?: IDataObject,
 	qs?: IDataObject,
-	headers?: Record<string, string>,
 ): Promise<IDataObject> {
 	const credentials = await this.getCredentials('apierApi');
 	const baseUrl = String(credentials.baseUrl ?? 'https://www.apier.no').replace(/\/+$/, '');
 	const options: IHttpRequestOptions = {
-		method,
+		method: 'GET',
 		url: `${baseUrl}${path}`,
 		qs,
-		headers: { Accept: 'application/json', ...headers },
+		headers: { Accept: 'application/json' },
 		json: true,
 	};
-	if (body !== undefined) options.body = body;
 	try {
 		return (await this.helpers.httpRequestWithAuthentication.call(this, 'apierApi', options)) as IDataObject;
 	} catch (error) {
@@ -111,7 +106,7 @@ export async function getChanges(this: ApierContext, qs: IDataObject, max: numbe
 	do {
 		const pageQs: IDataObject = { ...qs, limit: Math.min(500, Math.max(1, max - rows.length)) };
 		if (cursor !== null) pageQs.cursor = cursor;
-		const page = readChangesPage(await apierApiRequest.call(this, 'GET', '/api/v1/changes', undefined, pageQs));
+		const page = readChangesPage(await apierApiRequest.call(this, '/api/v1/changes', pageQs));
 		rows.push(...page.rows);
 		cursor = page.nextCursor;
 	} while (cursor !== null && rows.length < max);

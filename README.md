@@ -1,9 +1,11 @@
-# n8n-nodes-apier: Norwegian company signing authority and register changes in n8n
+# n8n-nodes-apier: Norwegian company status, signing rules and register changes in n8n
 
 [![CI](https://github.com/apier-no/n8n-nodes-apier/actions/workflows/ci.yml/badge.svg)](https://github.com/apier-no/n8n-nodes-apier/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-An [n8n](https://n8n.io) community node for [Apier](https://apier.no). Apier gives AI agents and workflows machine-verifiable Norwegian company authority: for a 9-digit organisasjonsnummer it returns the company's signing authority, signaturrett and prokura, as Brønnøysundregistrene (Brreg) hold it in Enhetsregisteret and Fullmakttjenesten, with the source and date on every answer. With this node a workflow can read who may sign for a Norwegian company (for example daglig leder alone, or two board members jointly) and react when the register changes. Typical uses are KYB steps in onboarding and supplier checks.
+n8n-nodes-apier is a community node for [n8n](https://n8n.io) that looks up Norwegian companies by organisation number and starts workflows when the official registers change. A workflow can check that a company is active, read the register's coded signing rules for it (for example daglig leder alone, or two board members jointly) and list its upcoming filing deadlines.
+
+The data comes through the API of [Apier](https://www.apier.no), which reads Brønnøysundregistrene (Brreg), the Norwegian company registers, and returns the source and date with every answer. Onboarding and supplier checks are typical uses. The nodes are also described on [apier.no](https://www.apier.no/use-cases/n8n).
 
 ## Try it in 30 seconds (no key)
 
@@ -53,7 +55,7 @@ flowchart LR
     C --> D["Offline check against Apier's public JWKS"]
 ```
 
-The nodes in this package return the register data. Signed receipts are requested over the REST API with `?certificate=true`; see https://www.apier.no/docs/guides/verify-certificate.
+The nodes in this package return the register data. Signed receipts come from the REST API; see the [Apier docs](https://www.apier.no/docs).
 
 ## Nodes
 
@@ -61,10 +63,16 @@ The nodes in this package return the register data. Signed receipts are requeste
 
 | Resource | Operation | API call |
 |---|---|---|
+| Company | Get Status: `pass`, `fail` or `unknown`, with the signals behind the answer | `GET /api/v1/company/{org}/verify` |
 | Company | Get Authority: the coded signing rules and prokura, as the Brønnøysund Registers hold them | `GET /api/v1/company/{org}/authority` |
 | Company | Get Summary: obligations and upcoming deadlines | `GET /api/v1/company/{org}/summary` |
 | Change | Get Many: detected register changes, newest first | `GET /api/v1/changes` |
-| Subscription | Create, Get Many, Delete: send matching changes to a webhook | `/api/v1/subscriptions` |
+
+Get Status puts its answer in `verification_status`:
+
+- `pass`: the company is active and has a signing authority registered.
+- `fail`: the company is not active. `fail_reason` says why, for example `bankrupt` or `struck_off`.
+- `unknown`: the status could not be determined, or the company is active and no signing authority is visible in the open register data. Treat `unknown` as a question to follow up, never as a no.
 
 Every company answer keeps Apier's `_meta` block (rulebook version, data freshness, source), so a later step can show where the answer came from.
 
@@ -76,25 +84,31 @@ Sources: Brønnøysund Registers, Norges Bank, NAV Aa-registeret and Skatteetate
 
 ## Install
 
-The package is not on npm yet, so it cannot be installed from the n8n community nodes screen today.
+The package is on npm from version 0.1.0. On a self-hosted n8n, an owner or admin installs it from the community nodes screen:
 
-Once it is published: in n8n, go to **Settings > Community Nodes**, select **Install**, and enter `n8n-nodes-apier`.
+1. Go to **Settings > Community nodes** and select **Install**.
+2. Enter `n8n-nodes-apier` as the npm package name.
+3. Tick the box that says you understand the risks of installing community code, and select **Install**.
 
-Until then, on a self-hosted n8n, build a tarball from this repository and install it by hand:
+n8n describes this screen under [GUI installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation).
+
+### Build from source
+
+With Node.js 24:
 
 ```bash
 git clone https://github.com/apier-no/n8n-nodes-apier.git
 cd n8n-nodes-apier
-npm install --legacy-peer-deps
+npm ci
 npm run build
 npm pack
 ```
 
-Then install the resulting `n8n-nodes-apier-0.1.0.tgz` in the `~/.n8n/nodes` directory of your n8n instance with `npm i <path to the tarball>` and restart n8n. n8n documents this directory under [manual installation](https://docs.n8n.io/integrations/community-nodes/installation/manual-install/).
+Then run `npm i <path to the .tgz file>` in the `~/.n8n/nodes` directory of your n8n instance and restart n8n. n8n describes this directory under [manual installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation).
 
 ## Credentials
 
-Create an API key at <https://www.apier.no/sign-up> and add it as an **Apier API** credential. The key is sent in the `Authorization: Bearer` header only. Company lookups need the `read:brreg` scope, the change history needs `read:changes` (the default `read:*` key covers both), and subscriptions need `subscribe:webhooks`.
+Create an API key at <https://www.apier.no/sign-up> and add it as an **Apier API** credential. The key is sent in the `Authorization: Bearer` header only. Get Status, Get Authority and Get Summary need the `read:brreg` scope. Change history and the Apier Trigger need `read:changes`. The default `read:*` key covers both.
 
 Calls made with a key are charged per call; see the [pricing page](https://www.apier.no/pricing).
 
@@ -118,17 +132,19 @@ To try the Apier node on its own, connect a **Manual Trigger** to it and run the
 ## Development
 
 ```bash
-npm install
+npm ci
+npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
 
-No lockfile is committed yet; the devDependencies are pinned to exact versions.
+`npm run dev` starts a local n8n with the nodes loaded. It needs Docker or Podman.
 
 ## Links
 
-- Apier: https://apier.no
+- Apier: https://www.apier.no
+- Apier in n8n: https://www.apier.no/use-cases/n8n
 - Docs: https://www.apier.no/docs
 - MCP docs: https://www.apier.no/docs/mcp
 - Pricing: https://www.apier.no/pricing
