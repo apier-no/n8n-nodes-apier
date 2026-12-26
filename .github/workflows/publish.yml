@@ -1,0 +1,81 @@
+# Sends a tagged version to npm's staging area with a provenance statement. The version goes live when a
+# package maintainer approves it on npmjs.com with two-factor authentication.
+#
+# Based on https://github.com/n8n-io/n8n-nodes-starter/blob/master/.github/workflows/publish.yml, with
+# `npm stage publish` in place of `npm publish`. Staging works for a package that is not on npm yet, and
+# with both ways to sign in:
+#   - Trusted publishing: npm accepts this repository and this file name. No secret is stored.
+#   - The NPM_TOKEN repository secret, for the first version, because npm sets up trusted publishing only on
+#     a package that exists. A token with "Read and write (stage only)" permission is enough.
+#
+# To release: merge the new version number in package.json, then tag that commit on main with the same
+# number and no "v" in front, for example 0.1.0.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+  id-token: write # npm reads this for trusted publishing and for the provenance statement
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the check below needs the history of main
+          persist-credentials: false
+      # Node.js 24.24.0 comes with npm 11.21.3. `npm stage` needs npm 11.15.0 or later.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+
+      - name: Stop unless the tag is the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in package.json"
+            exit 1
+          fi
+
+      - name: Stop unless the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit is not on main"
+            exit 1
+          fi
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Pack, and stop on any file other than dist, README.md, LICENSE and package.json
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          npm pack --pack-destination "$RUNNER_TEMP/package"
+          files="$(tar -tzf "$RUNNER_TEMP"/package/*.tgz)"
+          echo "$files"
+          if echo "$files" | grep -vE '^package/(dist/.+|README\.md|LICENSE|package\.json)$'; then
+            echo "::error::The package holds the unexpected files listed above"
+            exit 1
+          fi
+
+      # npm tries trusted publishing first and uses the token if that is not set up for the package.
+      - name: Stage the packed file on npm with provenance
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          fi
+          npm stage publish "$RUNNER_TEMP"/package/*.tgz --provenance --access public

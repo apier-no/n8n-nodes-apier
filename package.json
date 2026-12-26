@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-apier",
   "version": "0.1.0",
-  "description": "n8n community node for Apier: Norwegian company signing authority, compliance summary and change monitoring from the official registers.",
+  "description": "n8n community node for Apier: Norwegian company status, signing authority, compliance summary and change monitoring from the official registers.",
   "keywords": [
     "n8n-community-node-package",
     "apier",
@@ -14,6 +14,7 @@
   "homepage": "https://www.apier.no/use-cases/n8n",
   "author": {
     "name": "Apier",
+    "email": "hello@apier.no",
     "url": "https://www.apier.no"
   },
   "repository": {
@@ -27,7 +28,13 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc && node scripts/copy-icons.mjs",
+    "build": "n8n-node build",
+    "build:watch": "tsc --watch",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -43,9 +50,17 @@
     ]
   },
   "devDependencies": {
+    "@n8n/node-cli": "1.7.4",
     "@types/node": "22.20.5",
-    "n8n-workflow": "2.16.0",
+    "eslint": "9.39.4",
+    "ignore": "7.0.18",
+    "n8n-workflow": "2.50.15",
+    "prettier": "3.8.3",
+    "release-it": "21.2.0",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
   }
 }

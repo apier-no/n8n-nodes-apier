@@ -10,6 +10,8 @@ export class ApierApi implements ICredentialType {
 
 	displayName = 'Apier API';
 
+	icon = { light: 'file:../nodes/Apier/apier.svg', dark: 'file:../nodes/Apier/apier.svg' } as const;
+
 	documentationUrl = 'https://www.apier.no/docs';
 
 	properties: INodeProperties[] = [
