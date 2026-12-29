@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- The nodes and the credential have the logo mark from https://www.apier.no.
+
 ## 0.1.0
 
 First release on npm.
